@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// EXISTING TABLES (do not modify)
+// ============================================
+
+model users {
+  id              int       @id @default(autoincrement())
+  student_id      String    @unique @db.VarChar(100)
+  first_name      String?   @db.VarChar(100)
+  last_name       String?   @db.VarChar(100)
+  class_name      String?   @db.VarChar(50)
+  board           String?   @db.VarChar(100)
+  mobile_no       String?   @unique @db.VarChar(15)
+  institution_name String?  @db.VarChar(255)
+  class_code      String?   @db.VarChar(100)
+  email           String    @unique @db.VarChar(255)
+  hashed_password String    @db.VarChar(255)
+  token           String?   @db.VarChar(1000)
+  login_time      DateTime?
+  login_status    String    @db.VarChar(10)
+  created_at      DateTime  @default(now())
+  updated_at      DateTime?
+  otp             String?   @db.VarChar(4)
+  otp_status      String    @db.VarChar(10)
+  otp_time        Int?
+  otp_sent_at     DateTime?
+  email_status    String    @db.VarChar(10)
+  profile_status  String    @db.VarChar(10)
+  account_status  String    @db.VarChar(10)
+
+  referral_schools         referral_schools[]
+  referral_subscriptions   referral_subscriptions[]
+  referral_withdrawals     referral_withdrawals[]
+  referral_sessions        referral_sessions[]
+}
+
+model admins {
+  id                int      @id @default(autoincrement())
+  admin_id          String   @unique @db.VarChar(100)
+  full_name         String   @db.VarChar(150)
+  email             String   @unique @db.VarChar(255)
+  password          String   @db.VarChar(255)
+  mobile_no         String   @unique @db.VarChar(15)
+  token             String?  @db.VarChar(1000)
+  login_time        DateTime?
+  login_status      String   @db.VarChar(10)
+  otp               String?  @db.VarChar(6)
+  otp_sent_at       DateTime?
+  otp_time          DateTime?
+  otp_status        String   @db.VarChar(10)
+  role              String   @db.VarChar(20)
+  account_status    String   @db.VarChar(10)
+  two_factor        String   @db.VarChar(10)
+  created_admin_id  String?  @db.VarChar(100)
+  created_admin_name String? @db.VarChar(150)
+  created_at        DateTime?
+  updated_at        DateTime?
+}
+
+model subscription_plans {
+  plan_id         int      @id @default(autoincrement())
+  plan_name       String   @unique @db.VarChar(100)
+  description     String?  @db.Text
+  duration        String   @db.VarChar(10)
+  price           Float
+  gst_percentage  Float?
+  is_gst_inclusive Boolean? @default(false)
+  features        String?  @db.Text
+  is_active       Boolean?
+  created_at      DateTime? @default(now())
+  updated_at      DateTime? @default(now())
+}
+
+model student_subscriptions {
+  subscription_id          int     @id @default(autoincrement())
+  user_id                  int
+  plan_id                  int
+  coupon_id                Int?
+  original_price           Float
+  discount_amount          Float?
+  gst_percentage           Float?  @default(18)
+  gst_amount               Float?  @default(0)
+  is_gst_inclusive         Boolean? @default(false)
+  final_price              Float
+  total_amount             Float   @default(0)
+  start_date               DateTime
+  end_date                 DateTime
+  status                   String? @db.VarChar(20)
+  auto_renew               Boolean?
+  renewal_payment_method_id Int?
+  renewal_reminder_sent    Boolean?
+  created_at               DateTime? @default(now())
+  updated_at               DateTime? @default(now())
+}
+
+// ============================================
+// NEW REFERRAL TABLES
+// ============================================
+
+model referral_schools {
+  id              int      @id @default(autoincrement())
+  user_id         int
+  school_name     String   @db.VarChar(255)
+  referral_code   String   @unique @db.VarChar(50)
+  commission_below Float   @default(15)
+  commission_above Float   @default(25)
+  user_threshold  Int      @default(5000)
+  bank_name       String?  @db.VarChar(100)
+  bank_account    String?  @db.VarChar(50)
+  bank_ifsc       String?  @db.VarChar(20)
+  upi_id          String?  @db.VarChar(100)
+  is_active       Boolean  @default(true)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @default(now())
+
+  user            users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  subscriptions   referral_subscriptions[]
+  withdrawals     referral_withdrawals[]
+  sessions        referral_sessions[]
+}
+
+model referral_plans {
+  id          int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  price       Float
+  duration    Int
+  features    String?  @db.Text
+  is_active   Boolean  @default(true)
+  popularity  Int      @default(0)
+  created_at  DateTime @default(now())
+
+  subscriptions referral_subscriptions[]
+}
+
+model referral_subscriptions {
+  id            int      @id @default(autoincrement())
+  user_id       int
+  plan_id       int
+  referral_code String   @db.VarChar(50)
+  amount        Float
+  status        String   @default("ACTIVE") @db.VarChar(10)
+  start_date    DateTime
+  end_date      DateTime
+  created_at    DateTime @default(now())
+
+  user   users          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  plan   referral_plans @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+}
+
+model referral_withdrawals {
+  id           int      @id @default(autoincrement())
+  user_id      int
+  amount       Float
+  method       String   @default("BANK_TRANSFER") @db.VarChar(20)
+  status       String   @default("PENDING") @db.VarChar(20)
+  note         String?  @db.Text
+  processed_at DateTime?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now())
+
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model referral_sessions {
+  id         int      @id @default(autoincrement())
+  user_id    int
+  token      String   @unique @db.VarChar(128)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
