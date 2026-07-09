@@ -1,27 +1,30 @@
-const API_PORT = '3001';
+const API_BASE = 'http://localhost:3001';
 
 /**
- * Fetch wrapper that routes requests to the FastAPI backend (port 3001)
- * via the gateway's XTransformPort query parameter.
+ * Fetch wrapper that calls FastAPI backend directly on port 3001.
  */
 export function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  let url: string;
+  let path: string;
 
   if (typeof input === 'string') {
-    url = input;
+    path = input;
   } else if (input instanceof URL) {
-    url = input.pathname + input.search;
+    path = input.pathname + input.search;
   } else {
-    url = input.url;
+    path = input.url;
   }
 
-  // Append XTransformPort to query string
-  const separator = url.includes('?') ? '&' : '?';
-  url = `${url}${separator}XTransformPort=${API_PORT}`;
+  // Strip any existing origin to get just the path
+  if (path.startsWith('http')) {
+    const urlObj = new URL(path);
+    path = urlObj.pathname + urlObj.search;
+  }
+
+  const url = `${API_BASE}${path}`;
 
   return fetch(url, {
     ...init,
-    credentials: 'include', // Send cookies for session auth
+    credentials: 'include',
   });
 }
 
